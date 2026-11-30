@@ -155,6 +155,7 @@ h2 { font-size: 17px; margin: 0 0 6px; }
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
 .heat i { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); }
 .heat i.rest { background: transparent; outline: 1px dashed var(--border); outline-offset: -1px; }
+.heat i.vac { background: #bae6fd; opacity: 0.6; }
 .heat i.done { background: var(--c); }
 .heat i.future { visibility: hidden; }
 .heat i.pre { background: transparent; }
@@ -800,3 +801,24 @@ body.focus-open { overflow: hidden; }
 #live-body .steps input { width: 100%; margin: 6px 0; }
 #live-body .check-row { margin-bottom: 8px; }
 #live-token { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 15px; }
+
+/* Tagesmodi */
+.mode-row { display: flex; margin: -4px 0 10px; }
+.mode-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+.mode-chip span { color: var(--muted); font-size: 11px; margin-left: 2px; }
+.mode-chip.low { background: #fce7f3; border-color: #f9a8d4; color: #9d174d; }
+.mode-chip.vacation { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+.mode-note.low { background: #fdf2f8; border-color: #fbcfe8; }
+.mode-note.vacation { background: #f0f9ff; border-color: #bae6fd; }
+.mode-pick { display: grid; gap: 8px; margin: 4px 0 14px; }
+.mode-pick button { text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
+.mode-pick button span { font-size: 13px; color: var(--muted); }
+.mode-pick button[aria-pressed="true"] { border: 2px solid var(--text); padding: 9px 11px; }
+.mode-pick button.low[aria-pressed="true"] { border-color: #db2777; background: #fdf2f8; }
+.mode-pick button.vacation[aria-pressed="true"] { border-color: #0284c7; background: #f0f9ff; }
+.mode-range { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+.mode-range button { border: 0; background: var(--surface-2); color: var(--text); border-radius: 50%; width: 30px; height: 30px; font-size: 18px; line-height: 1; }
+@media (prefers-color-scheme: dark) {
+  .mode-chip.low, .mode-note.low, .mode-pick button.low[aria-pressed="true"] { background: #3b1029; border-color: #9d174d; color: #fbcfe8; }
+  .mode-chip.vacation, .mode-note.vacation, .mode-pick button.vacation[aria-pressed="true"] { background: #082f49; border-color: #0369a1; color: #bae6fd; }
+}

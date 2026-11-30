@@ -49,6 +49,7 @@ function liveItems(now = Date.now(), opts = loadLive()) {
   const raw = [];
   for (let i = 0; i < LIVE_DAYS; i++) {
     const k = Plan.addDays(todayKey(), i);
+    if (Tree.modeOf(k) === 'vacation') continue; // Urlaub: keine Ablauf-Meldungen
     const items = Plan.dayTimeline(plan, k);
     items.forEach((b, j) => {
       const at = atMinute(k, b.s);

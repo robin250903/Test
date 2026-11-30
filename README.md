@@ -49,6 +49,10 @@ Ein schlanker Gewohnheits-Tracker als Web-App fürs Handy (PWA).
   stufenlos je nach erledigtem Anteil (0 % → −25, 50 % → −10, 70 % → ±0, 100 % → +10), jede zusätzliche Gewohnheit
   zählt. Bei 0 geht der Baum ein und fällt eine Stufe zurück. Gießkannen, verdient mit 7 perfekten Tagen, retten
   einen Tag unter 50 %. Dazu eine Chronik und Warnungen auf „Heute“
+- **Tagesmodi:** Oben in „Habits“ lässt sich ein Tag (oder ein Zeitraum, auch rückwirkend) umstellen:
+  💞 **Sofia-Modus** – die Hälfte der geplanten Gewohnheiten (aufgerundet) reicht für einen vollen Tag, Serien
+  bleiben, wenn die Hälfte geschafft ist. 🏖️ **Urlaub** – nichts ist fällig, Baum, Gießkannen und Serien ruhen
+  („Streak auf Eis“), Ablauf-Meldungen pausieren. Erledigtes lässt den Baum trotzdem wachsen
 - **Erinnerungen:** Push-Benachrichtigung morgens und/oder abends mit dem Zustand deines Baums (siehe unten)
 - **Ablauf live:** Eine Benachrichtigung, sobald eine Aktivität beginnt (mit Uhrzeit, Schritten und was danach kommt),
   auf Wunsch auch 5–30 Min vorher. Die neueste ersetzt die vorige, so zeigt der Sperrbildschirm, was gerade dran ist
@@ -83,6 +87,7 @@ ausgeliefert werden, z. B. über GitHub Pages.
 | `calendar.js` | Kalender: Monatsansicht, Termine im Voraus, „Demnächst“ |
 | `ablauf.js` | Ansicht und Editor des Tagesablaufs |
 | `focus.js` | Fokus-Modus (Timer, Sessions) |
+| `modes.js` | Tagesmodi (Sofia-Modus, Urlaub): Auswahl und Zeiträume |
 | `review.js` | Tagesabschluss und Wochenrückblick |
 | `idb.js` | Kopie der Daten in IndexedDB, damit der Service Worker sie lesen kann |
 | `sw.js` | Service Worker für Offline-Betrieb und Benachrichtigungen |

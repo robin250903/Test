@@ -58,7 +58,8 @@ function renderCalendar(el, btn) {
     const past = k < today || k > last;
     const ev = dayEvents(k);
     const todos = openTodos(k).length;
-    const marks = ev.slice(0, 2).map((b) => esc(blockEmoji(b))).join('') + (ev.length > 2 ? '<small>+</small>' : '');
+    const modeMark = { vacation: '🏖️', low: '💞' }[Tree.modeOf(k)] || '';
+    const marks = modeMark + ev.slice(0, modeMark ? 1 : 2).map((b) => esc(blockEmoji(b))).join('') + (ev.length > (modeMark ? 1 : 2) ? '<small>+</small>' : '');
     cells += `<button type="button" class="cal-cell${k === today ? ' today' : ''}${k === calSel ? ' sel' : ''}" data-cal="pick" data-k="${k}" ${past ? 'disabled' : ''}
       aria-label="${esc(new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseKey(k)))}${ev.length ? `, ${ev.length} Termin${ev.length === 1 ? '' : 'e'}` : ''}">
       <b>${d}</b><span class="cal-marks">${marks}</span>${todos ? '<i></i>' : ''}</button>`;

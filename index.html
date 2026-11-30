@@ -175,6 +175,22 @@
     </form>
   </dialog>
 
+  <dialog id="mode-dialog">
+    <form method="dialog" id="mode-form">
+      <h2>Tagesmodus</h2>
+      <div class="mode-pick" id="mode-pick"></div>
+      <div class="time-row two">
+        <label class="field"><span>Von</span><input type="date" id="mode-from" required></label>
+        <label class="field"><span>Bis</span><input type="date" id="mode-to" required></label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="btn-mode-cancel">Abbrechen</button>
+        <button type="submit" class="btn">Übernehmen</button>
+      </div>
+      <div id="mode-list"></div>
+    </form>
+  </dialog>
+
   <dialog id="block-dialog">
     <form method="dialog" id="block-form">
       <h2 id="block-dialog-title">Neuer Zeitblock</h2>
@@ -350,6 +366,7 @@
   <script src="idb.js"></script>
   <script src="plan.js"></script>
   <script src="app.js"></script>
+  <script src="modes.js"></script>
   <script src="ablauf.js"></script>
   <script src="calendar.js"></script>
   <script src="focus.js"></script>

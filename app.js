@@ -40,10 +40,24 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (s && Array.isArray(s.habits)) {
-      return { habits: s.habits, log: s.log || {}, plan: Plan.normalize(s.plan), focus: Tree.normalizeFocus(s.focus), journal: normJournal(s.journal) };
+      const modes = normModes(s.modes);
+      // Einmalig beim ersten Start mit Tagesmodi: Urlaub vom 23.–29.11.2026 rückwirkend eintragen
+      if (s.modes === undefined && s.habits.some((h) => h.createdAt && h.createdAt < '2026-11-23')) {
+        for (let d = parseKey('2026-11-23'); d <= parseKey('2026-11-29'); d = addDays(d, 1)) modes[keyOf(d)] = 'vacation';
+      }
+      return { habits: s.habits, log: s.log || {}, plan: Plan.normalize(s.plan), focus: Tree.normalizeFocus(s.focus), journal: normJournal(s.journal), modes };
     }
   } catch { /* leer oder kaputt -> neu anfangen */ }
-  return { habits: [], log: {}, plan: Plan.empty(), focus: Tree.normalizeFocus(null), journal: {} };
+  return { habits: [], log: {}, plan: Plan.empty(), focus: Tree.normalizeFocus(null), journal: {}, modes: {} };
+}
+
+/** Tagesmodi: { datum: 'low' | 'vacation' } – siehe Tree.setModes. */
+const MODE_KEYS = ['low', 'vacation'];
+function normModes(m) {
+  const out = {};
+  if (!m || typeof m !== 'object') return out;
+  for (const [k, v] of Object.entries(m)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && MODE_KEYS.includes(v)) out[k] = v;
+  return out;
 }
 
 /** Tagesabschluss: { datum: { mood 1–5, energy 1–5, note } } */
@@ -63,6 +77,7 @@ function normJournal(j) {
 }
 
 function save() {
+  Tree.setModes(state.modes);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
@@ -79,6 +94,7 @@ function mirror() {
 }
 
 let state = load();
+Tree.setModes(state.modes);
 let selectedKey = todayKey();
 let currentView = 'today';
 
@@ -89,6 +105,13 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 /** Fällig an diesem Tag: passt zum Rhythmus (feste Tage oder Wochenziel offen) und nicht pausiert. */
 const isScheduled = (h, d) => Tree.isDue(h, keyOf(d), state.log);
 const isPausedOn = (h, k) => Tree.isPaused(h, k);
+/** Zählt nicht: pausiert oder Urlaub. */
+const isOffOn = (h, k) => Tree.isOff(h, k);
+/** Sofia-Tag, an dem die Hälfte geschafft ist: Verpasstes bricht keine Serie. */
+const excusedOn = (k) => Tree.modeOf(k) === 'low' && (() => {
+  const sc = Tree.dayScore(state.habits.filter((h) => startOf(h) <= parseKey(k)), state.log, k, todoExtra(k));
+  return sc.planned > 0 && sc.done >= sc.planned;
+})();
 /** Erledigt: abgehakt bzw. Tagesziel erreicht. */
 const isDone = (h, k) => Tree.isComplete(h, state.log, k);
 const numFmt = (n) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -136,7 +159,7 @@ function weekStreak(h) {
   if (Tree.weekCount(h, state.log, todayKey()) >= times) streak++;
   for (wk = addDays(wk, -7); addDays(wk, 6) >= start; wk = addDays(wk, -7)) {
     const sunday = keyOf(addDays(wk, 6));
-    if (isPausedOn(h, sunday)) continue;
+    if (isOffOn(h, sunday)) continue;
     if (Tree.weekCount(h, state.log, sunday) >= times) streak++;
     else break;
   }
@@ -150,7 +173,7 @@ function bestWeekStreak(h) {
     const sunday = keyOf(addDays(wk, 6));
     const met = Tree.weekCount(h, state.log, sunday > todayKey() ? todayKey() : sunday) >= times;
     if (met) best = Math.max(best, ++run);
-    else if (sunday < todayKey() && !isPausedOn(h, sunday)) run = 0;
+    else if (sunday < todayKey() && !isOffOn(h, sunday)) run = 0;
   }
   return best;
 }
@@ -163,8 +186,8 @@ function currentStreak(h) {
   let streak = 0;
   while (d >= start) {
     if (isScheduled(h, d)) {
-      if (!isDone(h, keyOf(d))) break;
-      streak++;
+      if (isDone(h, keyOf(d))) streak++;
+      else if (!excusedOn(keyOf(d))) break;
     }
     d = addDays(d, -1);
   }
@@ -178,7 +201,7 @@ function bestStreak(h) {
   for (let d = startOf(h); d <= today; d = addDays(d, 1)) {
     if (!isScheduled(h, d)) continue;
     if (isDone(h, keyOf(d))) best = Math.max(best, ++run);
-    else if (keyOf(d) !== todayKey()) run = 0;
+    else if (keyOf(d) !== todayKey() && !excusedOn(keyOf(d))) run = 0;
   }
   return best;
 }
@@ -204,6 +227,7 @@ function rate30(h) {
     if (!isScheduled(h, d)) continue;
     const k = keyOf(d);
     if (i === 0 && !isDone(h, k)) continue;
+    if (!isDone(h, k) && excusedOn(k)) continue;
     planned++;
     if (isDone(h, k)) done++;
   }
@@ -282,7 +306,7 @@ function renderToday() {
   let html = '';
   if (todo.planned) html += todoRow(todo);
   if (planned.length) html += planned.map((h) => habitRow(h, false)).join('');
-  else if (!todo.planned) html += `<div class="empty"><div class="big">☀️</div><p>Für diesen Tag ist nichts geplant.</p></div>`;
+  else if (!todo.planned && Tree.modeOf(selectedKey) !== 'vacation') html += `<div class="empty"><div class="big">☀️</div><p>Für diesen Tag ist nichts geplant.</p></div>`;
   if (other.length) {
     html += `<div class="section-label">Nicht geplant</div>` + other.map((h) => habitRow(h, true)).join('');
   }
@@ -299,6 +323,7 @@ function renderToday() {
   if (plannedCount && doneCount === plannedCount) {
     html = `<div class="card" style="text-align:center">🎉 <b>${isToday ? 'Alles erledigt für heute! Dein Baum ist gegossen.' : 'Alles erledigt an diesem Tag!'}</b></div>` + html;
   }
+  html = modeBar(selectedKey, score) + html;
   if (isToday) {
     if (new Date().getHours() >= 19 || state.journal[todayKey()]) html += journalCardHtml();
     html = treeBanner(treeState()) + html;
@@ -448,6 +473,16 @@ function healthColor(h) {
 }
 
 /** Hinweis auf der Heute-Ansicht, wenn der Baum Hilfe braucht. */
+/** Modus-Auswahl oben in der Heute-Ansicht und Hinweis, was der Modus bedeutet. */
+function modeBar(k, score) {
+  const mode = Tree.modeOf(k);
+  const chip = `<button type="button" class="mode-chip ${mode || ''}" data-mode-open="${k}">${MODES_UI[mode || 'normal'].label} <span aria-hidden="true">▾</span></button>`;
+  let note = '';
+  if (mode === 'vacation') note = '<div class="banner mode-note vacation">🏖️ <div><b>Urlaub</b> – heute muss nichts sein. Baum, Gießkannen und Serien ruhen. Was du trotzdem machst, lässt deinen Baum wachsen.</div></div>';
+  if (mode === 'low') note = `<div class="banner mode-note low">💞 <div><b>Sofia-Modus</b> – die Hälfte reicht: ${score.planned === 1 ? '1 Sache' : `${score.planned} Sachen`} und der Tag zählt als geschafft.</div></div>`;
+  return `<div class="mode-row">${chip}</div>${note}`;
+}
+
 function treeBanner(t) {
   if (t.empty || !t.today.planned || t.today.done === t.today.planned) return '';
   const left = t.today.planned - t.today.done;
@@ -574,6 +609,7 @@ function renderStats() {
       else if (isDone(h, k)) cls = 'done';
       else if (d < start) cls = 'pre';
       else if (Tree.isCount(h) && Tree.amount(h, state.log, k) > 0) cls = 'done part';
+      else if (Tree.modeOf(k) === 'vacation') cls = 'vac';
       else if (!Tree.isWeekly(h) && !isScheduled(h, d) && !isPausedOn(h, k)) cls = 'rest';
       if (k === todayKey()) cls += ' today';
       const part = cls.includes('part') ? ` style="opacity:${(0.25 + 0.5 * Tree.progressOf(h, state.log, k)).toFixed(2)}"` : '';
@@ -1107,6 +1143,7 @@ $('#input-import').addEventListener('change', async (e) => {
       plan: Plan.normalize(data.plan),
       focus: Tree.normalizeFocus(data.focus),
       journal: normJournal(data.journal),
+      modes: normModes(data.modes),
     };
     save();
     render();
@@ -1118,7 +1155,7 @@ $('#input-import').addEventListener('change', async (e) => {
 
 $('#btn-reset').addEventListener('click', () => {
   if (!confirm('Wirklich alle Gewohnheiten, Einträge und Abläufe löschen?')) return;
-  state = { habits: [], log: {}, plan: Plan.empty(), focus: Tree.normalizeFocus(null), journal: {} };
+  state = { habits: [], log: {}, plan: Plan.empty(), focus: Tree.normalizeFocus(null), journal: {}, modes: {} };
   save();
   toast('Alle Daten gelöscht');
 });

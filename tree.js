@@ -62,6 +62,18 @@ const Tree = (() => {
   /** Ist die Gewohnheit an diesem Tag pausiert? pauses: [{ from, to|null }], beide Tage inklusive. */
   const isPaused = (h, k) => Array.isArray(h.pauses) && h.pauses.some((p) => p.from <= k && (!p.to || k <= p.to));
 
+  /*
+   * Tagesmodi: { datum: 'low' | 'vacation' }
+   *   low (Sofia-Modus): die Hälfte der geplanten Gewohnheiten reicht für einen vollen Tag
+   *   vacation (Urlaub): nichts ist fällig – Baum, Gießkannen und Serien ruhen („Streak auf Eis“)
+   * Wird von App und Service Worker einmal gesetzt (setModes) und gilt dann für alle Berechnungen.
+   */
+  let MODES = {};
+  const setModes = (m) => { MODES = m && typeof m === 'object' ? m : {}; };
+  const modeOf = (k) => MODES[k] || null;
+  /** Zählt der Tag für diese Gewohnheit nicht (Pause oder Urlaub)? */
+  const isOff = (h, k) => MODES[k] === 'vacation' || isPaused(h, k);
+
   /* ---------- Fokus ---------- */
 
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -120,7 +132,7 @@ const Tree = (() => {
    * X-mal pro Woche: solange das Wochenziel noch nicht erreicht ist (oder heute schon erledigt).
    */
   function isDue(h, k, log) {
-    if (isPaused(h, k)) return false;
+    if (isOff(h, k)) return false;
     if (isWeekly(h)) return !log || weekCount(h, log, k, false) < weeklyTimes(h) || isComplete(h, log, k);
     return h.days.includes(weekdayIdx(parseKey(k)));
   }
@@ -147,7 +159,7 @@ const Tree = (() => {
     for (const h of active) {
       const complete = isComplete(h, log, k);
       if (complete) growth++; // jede erledigte Gewohnheit lässt den Baum wachsen
-      if (isPaused(h, k)) continue;
+      if (isOff(h, k)) continue;
       if (isWeekly(h)) {
         if (complete) { planned++; done++; full++; }
         if (wd === 6) {
@@ -161,7 +173,16 @@ const Tree = (() => {
     }
     if (x && x.planned) { planned++; if (x.done) { done++; full++; growth++; } }
     if (x && x.growth) growth += x.growth; // z. B. Fokus-Bonus
-    return { planned, done: Math.round(done * 1000) / 1000, full, growth };
+    const mode = MODES[k] || null;
+    if (mode === 'vacation') {
+      // Urlaub: nichts geplant, nur das Wachstum durch Erledigtes zählt
+      planned = 0; done = 0; full = 0;
+    } else if (mode === 'low' && planned) {
+      // Sofia-Modus: die Hälfte (aufgerundet) reicht für einen vollen Tag
+      const need = Math.ceil(planned / 2);
+      done = Math.min(done, need); full = Math.min(full, need); planned = need;
+    }
+    return { planned, done: Math.round(done * 1000) / 1000, full, growth, mode };
   }
 
   function habitStart(h, log) {
@@ -234,8 +255,8 @@ const Tree = (() => {
         }
       }
 
-      // Lebenslauf des aktuellen Baums: der heutige Tag zählt erst, wenn er geschafft ist
-      if (k !== todayK || (sc.planned && done >= sc.planned)) {
+      // Lebenslauf des aktuellen Baums: der heutige Tag zählt erst, wenn er geschafft ist; Urlaub gar nicht
+      if (sc.mode !== 'vacation' && (k !== todayK || (sc.planned && done >= sc.planned))) {
         life.days++;
         life.healthSum += health;
         life.earned += sc.growth;
@@ -493,6 +514,9 @@ const Tree = (() => {
     const morning = slot === 'morning';
 
     if (t.empty) return { title: '🌰 Pflanz deinen Baum', body: 'Leg deine erste Gewohnheit an, damit dein Baum wachsen kann.', urgent: false };
+    if (MODES[todayK] === 'vacation') {
+      return { title: '🏖️ Urlaub', body: 'Heute zählt nichts – dein Baum und deine Serien ruhen. Genieß den Tag!', urgent: false };
+    }
     if (!planned) return { title: '🌳 Ruhetag', body: 'Heute ist nichts geplant. Dein Baum ruht sich aus.', urgent: false };
     if (done >= planned) {
       return morning
@@ -501,6 +525,9 @@ const Tree = (() => {
     }
 
     if (morning) {
+      if (MODES[todayK] === 'low') {
+        return { title: '💞 Sofia-Tag', body: `Heute reicht die Hälfte: ${left === 1 ? '1 Sache' : `${left} Sachen`} und dein Baum ist gegossen. Zur Auswahl: ${names}`, urgent: false };
+      }
       if (t.health < 40) {
         return { title: '🌱 Heute kannst du deinen Baum retten', body: `Er ist geschwächt (${t.health} %). Alles erledigt bringt +${RULES.perfect}. Heute dran: ${names}`, urgent: false };
       }
@@ -524,7 +551,7 @@ const Tree = (() => {
 
   return {
     normalizeFocus, focusMinutes, focusGrowth, FOREST_GOAL, SPECIES, TIERS, lookFor,
-    isPaused, isDue, isCount, isWeekly, target, amount, isComplete, progressOf, weekCount, weeklyTimes, weekStart, dayScore, STAGES, RULES, simulate, svg, healthLabel, reminder, deltaFor, neededToSurvive };
+    isPaused, isOff, setModes, modeOf, isDue, isCount, isWeekly, target, amount, isComplete, progressOf, weekCount, weeklyTimes, weekStart, dayScore, STAGES, RULES, simulate, svg, healthLabel, reminder, deltaFor, neededToSurvive };
 })();
 
 if (typeof module !== 'undefined') module.exports = Tree;

@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Bei Änderungen an den Dateien VERSION erhöhen.
-const VERSION = 'v18';
+const VERSION = 'v19';
 
 importScripts('tree.js', 'idb.js', 'plan.js');
 const CACHE = `gewohnheiten-${VERSION}`;
@@ -11,6 +11,7 @@ const ASSETS = [
   'idb.js',
   'plan.js',
   'app.js',
+  'modes.js',
   'ablauf.js',
   'calendar.js',
   'focus.js',
@@ -83,6 +84,7 @@ self.addEventListener('push', (e) => {
     let msg;
     try {
       const s = await Mirror.get('state');
+      Tree.setModes(s && s.modes);
       const plan = Plan.normalize(s && s.plan);
       msg = s ? withPlan(Tree.reminder(s.habits || [], s.log || {}, todayKey(), slot, (k) => ({ ...Plan.todoStatus(plan, k), growth: Tree.focusGrowth(Tree.normalizeFocus(s && s.focus), k) })), plan, slot) : null;
     } catch { msg = null; }

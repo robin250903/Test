@@ -129,7 +129,7 @@ function habitWeekRates(keys) {
     if (Tree.isWeekly(h)) {
       return { h, rate: Math.min(1, Tree.weekCount(h, state.log, end) / Tree.weeklyTimes(h)), label: `${Tree.weekCount(h, state.log, end)}/${Tree.weeklyTimes(h)}×` };
     }
-    const due = past.filter((k) => parseKey(k) >= startOf(h) && h.days.includes(weekdayIdx(parseKey(k))) && !isPausedOn(h, k));
+    const due = past.filter((k) => parseKey(k) >= startOf(h) && h.days.includes(weekdayIdx(parseKey(k))) && !isOffOn(h, k) && (isDone(h, k) || !excusedOn(k)));
     if (!due.length) return null;
     const sum = due.reduce((a, k) => a + Tree.progressOf(h, state.log, k), 0);
     return { h, rate: sum / due.length, label: `${due.filter((k) => isDone(h, k)).length}/${due.length} Tage` };
@@ -148,7 +148,7 @@ function moodInsight() {
     if (Math.abs(diff) >= 0.5 && (!best || Math.abs(diff) > Math.abs(best.diff))) best = { label, diff, yes: avg(yes), no: avg(no) };
   };
   for (const h of state.habits) {
-    const rel = keys.filter((k) => parseKey(k) >= startOf(h) && !isPausedOn(h, k));
+    const rel = keys.filter((k) => parseKey(k) >= startOf(h) && !isOffOn(h, k));
     consider(`${h.emoji} ${h.name}`, rel.filter((k) => isDone(h, k)).map((k) => state.journal[k].mood), rel.filter((k) => !isDone(h, k)).map((k) => state.journal[k].mood));
   }
   consider('🎯 mindestens 25 Min Fokus', keys.filter((k) => Tree.focusMinutes(state.focus, k) >= 25).map((k) => state.journal[k].mood), keys.filter((k) => Tree.focusMinutes(state.focus, k) < 25).map((k) => state.journal[k].mood));
